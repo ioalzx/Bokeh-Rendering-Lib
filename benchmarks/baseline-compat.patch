@@ -1,0 +1,205 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -1,18 +1,3 @@
+-cmake_minimum_required(VERSION 3.20)
+-project(bokeh_from_depth)
+-project(bokeh_from_depth_lib)
+-
+-include_directories ("D:\\tbb\\include")
+-
+-set(CMAKE_CXX_STANDARD 17)
+-SET(CMAKE_BUILD_TYPE "Release")
+-set(CMAKE_PREFIX_PATH "D:\\tbb")
+-add_executable(bokeh_from_depth main.cpp bokeh_utils.cpp bokeh_utils.h)
+-add_library(bokeh_from_depth_lib SHARED bokeh_utils.h bokeh_utils.cpp)
+-
+-set(OpenCV_DIR H:\\opencv-4.5.3-build)
+-find_package(OpenCV REQUIRED)
+-include_directories(${OpenCV_INCLUDE_DIRS})
+-#target_link_libraries(bokeh_from_depth ${OpenCV_LIBS})
+-#target_link_libraries(bokeh_from_depth_lib ${OpenCV_LIBS})
+-
++cmake_minimum_required(VERSION 3.16)
++project(bokeh_baseline LANGUAGES CXX)
++find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc imgcodecs stitching)
+@@ -20,21 +5,4 @@
+-#target_link_libraries(bokeh_from_depth "D:\\tbb\\lib\\intel64\\vc14\\tbb.lib")
+-#target_link_libraries(bokeh_from_depth_lib "D:\\tbb\\lib\\intel64\\vc14\\tbb.lib")
+-
+-set( CMAKE_PREFIX_PATH "H:\\ECE496\\libtorch" )
+-include_directories( "H:\\ECE496\\libtorch\\include" )
+-include_directories( "H:\\ECE496\\libtorch\\include\\torch\\csrc\\api\\include" )
+-find_package( Torch REQUIRED )
+-
+-target_link_libraries(bokeh_from_depth "${TORCH_LIBRARIES}" "D:\\tbb\\lib\\intel64\\vc14\\tbb.lib" "${OpenCV_LIBS}")
+-target_link_libraries(bokeh_from_depth_lib "${TORCH_LIBRARIES}" "D:\\tbb\\lib\\intel64\\vc14\\tbb.lib" "${OpenCV_LIBS}")
+-
+-
+-
+-
+-#FIND_PACKAGE( OpenMP REQUIRED)
+-#if(OPENMP_FOUND)
+-#    message("OPENMP FOUND")
+-#    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
+-#    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
+-#    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${OpenMP_EXE_LINKER_FLAGS}")
+-#endif()
+\ No newline at end of file
++add_executable(bokeh_from_depth main.cpp bokeh_utils.cpp)
++target_compile_features(bokeh_from_depth PRIVATE cxx_std_17)
++set_target_properties(bokeh_from_depth PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS OFF)
++target_link_libraries(bokeh_from_depth PRIVATE ${OpenCV_LIBS} TBB::tbb)
+--- a/bokeh_utils.h
++++ b/bokeh_utils.h
+@@ -1,3 +1 @@
+-//
+-// Created by zxc21 on 2021/11/16.
+-//
++#pragma once
+@@ -5,7 +3 @@
+-#ifndef BOKEH_FROM_DEPTH_BOKEH_UTILS_H
+-#define BOKEH_FROM_DEPTH_BOKEH_UTILS_H
+-
+-#endif //BOKEH_FROM_DEPTH_BOKEH_UTILS_H
+-
+-
+-#include <tbb/blocked_range.h>
++#include <opencv2/opencv.hpp>
+@@ -14,6 +6 @@
+-#include <iostream>
+-#include <opencv2/opencv.hpp>
+-#include <algorithm>
+-#include<ctime>
+-#include <mutex>
+-#include <shared_mutex>
++#include <cfloat>
+@@ -20,0 +8,3 @@
++#include <cstdlib>
++#include <cstring>
++#include <iostream>
+@@ -22,2 +11,0 @@
+-#include <torch/torch.h>
+-#include <torch/script.h>
+@@ -27,12 +15,5 @@
+-cv::Mat create_circular_mask( int c , double r = 0);
+-extern "C" __declspec(dllexport) double compute_dof(  double f_depth, double weight = 1  );
+-extern "C" __declspec(dllexport) double compute_coc( double o_depth, double f_depth, double dof, double weight = 0.1 );
+-extern "C" __declspec(dllexport) uchar* bokeh_rendering_approx_h( int rows, int cols, uchar* img_src_p, uchar* depth_map_src_p, double f_depth, double weight_coc = 0.05, double weight_dof = 1, const char* kernel_path = "", int level = 12, double bokeh_level = 3, bool lap_b = true );
+-extern "C" __declspec(dllexport) uchar* bokeh_rendering_approx_h_gpu( int rows, int cols, uchar* img_src_p, uchar* depth_map_src_p, double f_depth, double weight_coc = 0.05, double weight_dof = 1, const char* kernel_path = "", int level = 12, double bokeh_level = 3, bool lap_b = true );
+-cv::Mat bokeh_rendering( string input_path, string depth_map_path, double f_depth, double weight_coc = 0.05, double weight_dof = 1, const string& kernel_path = "" );
+-extern "C" __declspec(dllexport) void release(uchar* data);
+-torch::Tensor mat2Tensor3d(cv::Mat const& src);
+-cv::Mat tensor2Mat3d(torch::Tensor &src);
+-torch::Tensor mat2Tensor2d(cv::Mat const& src);
+-cv::Mat tensor2Mat2d(torch::Tensor &src);
+-extern "C" __declspec(dllexport) void cudaWarmup();
+\ No newline at end of file
++double compute_dof(double f_depth, double weight);
++double compute_coc(double o_depth, double f_depth, double dof, double weight);
++uchar* bokeh_rendering_approx_h(int rows, int cols, uchar* img_src_p, uchar* depth_map_src_p,
++                                double f_depth, double weight_coc, double weight_dof,
++                                cv::Mat kernel, int level, double bokeh_level, bool lap_bl);
+--- a/bokeh_utils.cpp
++++ b/bokeh_utils.cpp
+@@ -6,2 +6 @@
+-#include <torch/torch.h>
+-#include <torch/script.h>
++#include <opencv2/stitching/detail/blenders.hpp>
+@@ -72 +71 @@
+-uchar* bokeh_rendering_approx_h( int rows, int cols, uchar* img_src_p, uchar* depth_map_src_p, double f_depth, double weight_coc, double weight_dof, const char * kernel_path, int level, double bokeh_level, bool lap_bl ) {
++uchar* bokeh_rendering_approx_h( int rows, int cols, uchar* img_src_p, uchar* depth_map_src_p, double f_depth, double weight_coc, double weight_dof, cv::Mat kernel, int level, double bokeh_level, bool lap_bl ) {
+@@ -77 +75,0 @@
+-    cv::Mat kernel = cv::imread(kernel_path,cv::IMREAD_GRAYSCALE);
+@@ -190 +188 @@
+-    blender->feed(final_result, c_mask, cv::Point2f (0,0));
++    blender->feed(final_result, c_mask, cv::Point(0,0));
+@@ -204 +202 @@
+-        blender->feed(result.at(i), in_mask, cv::Point2f (0,0));
++        blender->feed(result.at(i), in_mask, cv::Point(0,0));
+@@ -224,0 +223 @@
++#if 0  // Unused CUDA path is outside the CPU benchmark.
+@@ -384,0 +384,2 @@
++#endif
++
+@@ -474,0 +476 @@
++#if 0  // Unused CUDA helpers.
+@@ -522,0 +525 @@
++#endif
+--- a/main.cpp
++++ b/main.cpp
+@@ -1,5 +0,0 @@
+-// main.cpp
+-#include <iostream>
+-#include <opencv2/opencv.hpp>
+-#include<ctime>
+-#include <mutex>
+@@ -7,2 +1,0 @@
+-#include <torch/torch.h>
+-#include <torch/script.h>
+@@ -10,11 +3,18 @@
+-
+-using namespace std;
+-namespace F = torch::nn::functional;
+-
+-
+-cv::Mat bokeh_rendering_approx( string input_path, string depth_map_path, double f_depth, double weight_coc = 0.05, double weight_dof = 1, const string& kernel_path = "", int level = 12, double bokeh_level = 3, bool lap_bl = false) {
+-
+-    cv::Mat depth_map = imread( depth_map_path, cv::IMREAD_GRAYSCALE );
+-    depth_map.convertTo(depth_map, CV_64F);
+-
+-    cv::Mat img = cv::imread( input_path, CV_64F );
++#include <chrono>
++#include <iomanip>
++#include <tbb/global_control.h>
++
++int main(int argc, char** argv) {
++    if (argc != 6) {
++        return 1;
++    }
++    const int threads = std::stoi(argv[5]);
++    tbb::global_control limit(tbb::global_control::max_allowed_parallelism, threads);
++    cv::setNumThreads(threads);
++    cv::Mat img = cv::imread(argv[1], cv::IMREAD_COLOR | cv::IMREAD_IGNORE_ORIENTATION);
++    cv::Mat depth = cv::imread(argv[2], cv::IMREAD_GRAYSCALE | cv::IMREAD_IGNORE_ORIENTATION);
++    cv::Mat kernel = cv::imread(argv[3], cv::IMREAD_GRAYSCALE | cv::IMREAD_IGNORE_ORIENTATION);
++    if (img.empty() || depth.empty() || img.size() != depth.size() || kernel.empty()) {
++        return 1;
++    }
++    const auto start = std::chrono::steady_clock::now();
+@@ -22,27 +22,9 @@
+-
+-    int n = kernel_path.length();
+-    char * kernel_path_array = (char *)malloc( sizeof(char) * (n+1) );
+-
+-    strcpy( kernel_path_array, kernel_path.c_str() );
+-
+-    clock_t start,end;
+-    start=clock();
+-
+-    uchar* re = bokeh_rendering_approx_h( img.size[0], img.size[1], img.data, depth_map.data, f_depth,weight_coc, weight_dof, kernel_path_array, level, bokeh_level, lap_bl  );
+-    end=clock();
+-    cout<<"Time spent: "<<(double)(end-start)/CLOCKS_PER_SEC<<endl;
+-
+-    cv::Mat reimg = cv::Mat( img.size[0], img.size[1], CV_8UC3, re );
+-
+-    return reimg;
+-
+-
+-}
+-
+-
+-
+-int main() {
+-    cv::Mat result = bokeh_rendering_approx(R"(H:\ECE496\blur\Bokeh_from_depth\source.jpg)", R"(H:\ECE496\blur\Bokeh_from_depth\depth.png)", 0.4, 0.03 ,1, R"(H:\ECE496\blur\Bokeh_from_depth\kernel_6.png)", 8, 3, true);
+-    cv::imwrite("H:\\ECE496\\blur\\Bokeh_from_depth\\result.png", result);
+-    free( result.data );
+-    return 0;
++    depth.convertTo(depth, CV_64F);
++    uchar* data = bokeh_rendering_approx_h(img.rows, img.cols, img.data, depth.data,
++                                          0.4, 0.03, 1, kernel, 8, 3, true);
++    const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
++    const bool written = cv::imwrite(argv[4], cv::Mat(img.rows, img.cols, CV_8UC3, data));
++    std::free(data);
++    std::cout << img.cols << 'x' << img.rows << " rendered in " << std::fixed
++              << std::setprecision(6) << elapsed.count() << " s\n";
++    return written ? 0 : 1;

@@ -1,0 +1,76 @@
+-- The CXX compiler identification is GNU 13.3.0
+-- Found OpenCV: /usr (found suitable version "4.6.0", minimum required is "4") found components: core imgproc imgcodecs stitching
+[ 33%] Building CXX object CMakeFiles/bokeh_from_depth.dir/main.cpp.o
+[ 66%] Building CXX object CMakeFiles/bokeh_from_depth.dir/bokeh_utils.cpp.o
+[100%] Linking CXX executable bokeh_from_depth
+[100%] Built target bokeh_from_depth
+-- The CXX compiler identification is GNU 13.3.0
+-- Found OpenCV: /usr (found suitable version "4.6.0", minimum required is "4") found components: core imgproc imgcodecs stitching
+[ 16%] Building CXX object CMakeFiles/bokeh_from_depth_lib.dir/bokeh_utils.cpp.o
+[ 33%] Linking CXX shared library libbokeh_from_depth_lib.so
+[ 33%] Built target bokeh_from_depth_lib
+[ 50%] Building CXX object CMakeFiles/bokeh_e2e.dir/tests/e2e.cpp.o
+[ 66%] Building CXX object CMakeFiles/bokeh_from_depth.dir/main.cpp.o
+[ 83%] Linking CXX executable bokeh_e2e
+[100%] Linking CXX executable bokeh_from_depth
+[100%] Built target bokeh_e2e
+[100%] Built target bokeh_from_depth
+1: 1773x1182 rendered in 0.448374 s
+1: 1773x1182 rendered in 0.440085 s
+1: 1773x1182 rendered in 0.002807 s
+1: Output 1773x1182, mean absolute BGR differences from source: 15.112, 14.2312, between kernels: 2.8391, zero blur: 0
+1/1 Test #1: bokeh_e2e ........................   Passed    1.61 sec
+100% tests passed, 0 tests failed out of 1
+Total Test time (real) =   1.61 sec
+baseline kernel_1 threads=1 1773x1182 rendered in 1.523457 s
+optimized kernel_1 threads=1 1773x1182 rendered in 0.677806 s
+optimized kernel_1 threads=1 1773x1182 rendered in 0.676573 s
+baseline kernel_1 threads=1 1773x1182 rendered in 1.527599 s
+baseline kernel_1 threads=1 1773x1182 rendered in 1.533980 s
+optimized kernel_1 threads=1 1773x1182 rendered in 0.679484 s
+optimized kernel_1 threads=1 1773x1182 rendered in 0.678319 s
+baseline kernel_1 threads=1 1773x1182 rendered in 1.532601 s
+baseline kernel_1 threads=1 1773x1182 rendered in 1.529137 s
+optimized kernel_1 threads=1 1773x1182 rendered in 0.682172 s
+baseline kernel_1 threads=1 median 1.529137 s
+optimized kernel_1 threads=1 median 0.678319 s
+Baseline comparison, mean absolute BGR difference: 7.15756e-06
+baseline kernel_1 threads=4 1773x1182 rendered in 0.707230 s
+optimized kernel_1 threads=4 1773x1182 rendered in 0.449266 s
+optimized kernel_1 threads=4 1773x1182 rendered in 0.446709 s
+baseline kernel_1 threads=4 1773x1182 rendered in 0.714634 s
+baseline kernel_1 threads=4 1773x1182 rendered in 0.787704 s
+optimized kernel_1 threads=4 1773x1182 rendered in 0.450789 s
+optimized kernel_1 threads=4 1773x1182 rendered in 0.450287 s
+baseline kernel_1 threads=4 1773x1182 rendered in 0.658176 s
+baseline kernel_1 threads=4 1773x1182 rendered in 0.806859 s
+optimized kernel_1 threads=4 1773x1182 rendered in 0.449444 s
+baseline kernel_1 threads=4 median 0.714634 s
+optimized kernel_1 threads=4 median 0.449444 s
+Baseline comparison, mean absolute BGR difference: 7.15756e-06
+baseline kernel_2 threads=1 1773x1182 rendered in 1.544586 s
+optimized kernel_2 threads=1 1773x1182 rendered in 0.700775 s
+optimized kernel_2 threads=1 1773x1182 rendered in 0.680152 s
+baseline kernel_2 threads=1 1773x1182 rendered in 1.541031 s
+baseline kernel_2 threads=1 1773x1182 rendered in 1.530547 s
+optimized kernel_2 threads=1 1773x1182 rendered in 0.663905 s
+optimized kernel_2 threads=1 1773x1182 rendered in 0.665101 s
+baseline kernel_2 threads=1 1773x1182 rendered in 1.523132 s
+baseline kernel_2 threads=1 1773x1182 rendered in 1.518243 s
+optimized kernel_2 threads=1 1773x1182 rendered in 0.676924 s
+baseline kernel_2 threads=1 median 1.530547 s
+optimized kernel_2 threads=1 median 0.676924 s
+Baseline comparison, mean absolute BGR difference: 3.18114e-06
+baseline kernel_2 threads=4 1773x1182 rendered in 0.652690 s
+optimized kernel_2 threads=4 1773x1182 rendered in 0.440480 s
+optimized kernel_2 threads=4 1773x1182 rendered in 0.448357 s
+baseline kernel_2 threads=4 1773x1182 rendered in 0.702901 s
+baseline kernel_2 threads=4 1773x1182 rendered in 0.652646 s
+optimized kernel_2 threads=4 1773x1182 rendered in 0.439534 s
+optimized kernel_2 threads=4 1773x1182 rendered in 0.446980 s
+baseline kernel_2 threads=4 1773x1182 rendered in 0.787342 s
+baseline kernel_2 threads=4 1773x1182 rendered in 0.698495 s
+optimized kernel_2 threads=4 1773x1182 rendered in 0.445903 s
+baseline kernel_2 threads=4 median 0.698495 s
+optimized kernel_2 threads=4 median 0.445903 s
+Baseline comparison, mean absolute BGR difference: 3.18114e-06
