@@ -1,49 +1,108 @@
-// main.cpp
-#include <iostream>
-#include <opencv2/opencv.hpp>
-#include<ctime>
-#include <mutex>
 #include "bokeh_utils.h"
-#include <torch/torch.h>
-#include <torch/script.h>
 
+#include <opencv2/imgcodecs.hpp>
 
-using namespace std;
-namespace F = torch::nn::functional;
+#include <charconv>
+#include <chrono>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+#include <string_view>
 
+namespace {
 
-cv::Mat bokeh_rendering_approx( string input_path, string depth_map_path, double f_depth, double weight_coc = 0.05, double weight_dof = 1, const string& kernel_path = "", int level = 12, double bokeh_level = 3, bool lap_bl = false) {
-
-    cv::Mat depth_map = imread( depth_map_path, cv::IMREAD_GRAYSCALE );
-    depth_map.convertTo(depth_map, CV_64F);
-
-    cv::Mat img = cv::imread( input_path, CV_64F );
-    img.convertTo(img, CV_64F);
-
-    int n = kernel_path.length();
-    char * kernel_path_array = (char *)malloc( sizeof(char) * (n+1) );
-
-    strcpy( kernel_path_array, kernel_path.c_str() );
-
-    clock_t start,end;
-    start=clock();
-
-    uchar* re = bokeh_rendering_approx_h( img.size[0], img.size[1], img.data, depth_map.data, f_depth,weight_coc, weight_dof, kernel_path_array, level, bokeh_level, lap_bl  );
-    end=clock();
-    cout<<"Time spent: "<<(double)(end-start)/CLOCKS_PER_SEC<<endl;
-
-    cv::Mat reimg = cv::Mat( img.size[0], img.size[1], CV_8UC3, re );
-
-    return reimg;
-
-
+void print_help() {
+    std::cout <<
+        "Usage: bokeh_from_depth --source IMAGE --depth IMAGE --kernel IMAGE --output IMAGE\n"
+        "  --focus VALUE           Focal plane in [0,1] (default 0.4, 0 is near)\n"
+        "  --aperture VALUE        Depth-of-field multiplier >= 0 (default 1)\n"
+        "  --blur-strength VALUE   Circle-of-confusion multiplier >= 0 (default 0.03)\n"
+        "  --threads N             OpenCV worker count (default OpenCV setting)\n"
+        "  --help                  Show this help\n";
 }
 
+double parse_double(const std::string& text) {
+    std::size_t end = 0;
+    const double value = std::stod(text, &end);
+    if (end != text.size()) {
+        throw std::invalid_argument("Invalid number: " + text);
+    }
+    return value;
+}
 
+int parse_threads(std::string_view text) {
+    int value = 0;
+    const auto end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, value);
+    if (parsed.ec != std::errc{} || parsed.ptr != end || value < 1) {
+        throw std::invalid_argument("--threads requires a positive integer");
+    }
+    return value;
+}
 
-int main() {
-    cv::Mat result = bokeh_rendering_approx(R"(H:\ECE496\blur\Bokeh_from_depth\source.jpg)", R"(H:\ECE496\blur\Bokeh_from_depth\depth.png)", 0.4, 0.03 ,1, R"(H:\ECE496\blur\Bokeh_from_depth\kernel_6.png)", 8, 3, true);
-    cv::imwrite("H:\\ECE496\\blur\\Bokeh_from_depth\\result.png", result);
-    free( result.data );
-    return 0;
+cv::Mat read_image(const std::string& path, int mode) {
+    auto image = cv::imread(path, mode | cv::IMREAD_IGNORE_ORIENTATION);
+    if (image.empty()) {
+        throw std::runtime_error("Cannot read image: " + path);
+    }
+    return image;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--help") {
+        print_help();
+        return 0;
+    }
+
+    try {
+        std::string sourcePath, depthPath, kernelPath, outputPath;
+        BokehOptions options;
+        for (int i = 1; i < argc; ++i) {
+            const std::string flag = argv[i];
+            if (++i == argc || std::string_view(argv[i]).substr(0, 2) == "--") {
+                throw std::invalid_argument("Missing value for " + flag);
+            }
+            const std::string value = argv[i];
+            if (flag == "--source") {
+                sourcePath = value;
+            } else if (flag == "--depth") {
+                depthPath = value;
+            } else if (flag == "--kernel") {
+                kernelPath = value;
+            } else if (flag == "--output") {
+                outputPath = value;
+            } else if (flag == "--focus") {
+                options.focus = parse_double(value);
+            } else if (flag == "--aperture") {
+                options.aperture = parse_double(value);
+            } else if (flag == "--blur-strength") {
+                options.blurStrength = parse_double(value);
+            } else if (flag == "--threads") {
+                cv::setNumThreads(parse_threads(value));
+            } else {
+                throw std::invalid_argument("Unknown option: " + flag);
+            }
+        }
+        if (sourcePath.empty() || depthPath.empty() || kernelPath.empty() || outputPath.empty()) {
+            throw std::invalid_argument("--source, --depth, --kernel, and --output are required (see --help)");
+        }
+
+        const auto source = read_image(sourcePath, cv::IMREAD_COLOR);
+        const auto depth = read_image(depthPath, cv::IMREAD_GRAYSCALE);
+        const auto kernel = read_image(kernelPath, cv::IMREAD_GRAYSCALE);
+        const auto start = std::chrono::steady_clock::now();
+        const auto image = render_bokeh(source, depth, kernel, options);
+        const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
+        if (!cv::imwrite(outputPath, image)) {
+            throw std::runtime_error("Cannot write image: " + outputPath);
+        }
+        std::cout << image.cols << 'x' << image.rows << " rendered in " << std::fixed
+                  << std::setprecision(6) << elapsed.count() << " s\n";
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "Error: " << error.what() << '\n';
+        return 1;
+    }
 }

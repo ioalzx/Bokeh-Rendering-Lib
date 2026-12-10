@@ -1,40 +1,35 @@
-cmake_minimum_required(VERSION 3.20)
-project(bokeh_from_depth)
-project(bokeh_from_depth_lib)
+cmake_minimum_required(VERSION 3.16)
+project(bokeh_from_depth LANGUAGES CXX)
 
-include_directories ("D:\\tbb\\include")
+find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc imgcodecs stitching)
 
-set(CMAKE_CXX_STANDARD 17)
-SET(CMAKE_BUILD_TYPE "Release")
-set(CMAKE_PREFIX_PATH "D:\\tbb")
-add_executable(bokeh_from_depth main.cpp bokeh_utils.cpp bokeh_utils.h)
-add_library(bokeh_from_depth_lib SHARED bokeh_utils.h bokeh_utils.cpp)
+add_library(bokeh_from_depth_lib SHARED bokeh_utils.cpp)
+target_compile_features(bokeh_from_depth_lib PUBLIC cxx_std_17)
+target_include_directories(bokeh_from_depth_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(bokeh_from_depth_lib PUBLIC ${OpenCV_LIBS})
+set_target_properties(bokeh_from_depth_lib PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
-set(OpenCV_DIR H:\\opencv-4.5.3-build)
-find_package(OpenCV REQUIRED)
-include_directories(${OpenCV_INCLUDE_DIRS})
-#target_link_libraries(bokeh_from_depth ${OpenCV_LIBS})
-#target_link_libraries(bokeh_from_depth_lib ${OpenCV_LIBS})
+add_executable(bokeh_from_depth main.cpp)
+target_link_libraries(bokeh_from_depth PRIVATE bokeh_from_depth_lib)
 
-find_package(TBB REQUIRED)
-#target_link_libraries(bokeh_from_depth "D:\\tbb\\lib\\intel64\\vc14\\tbb.lib")
-#target_link_libraries(bokeh_from_depth_lib "D:\\tbb\\lib\\intel64\\vc14\\tbb.lib")
+include(CTest)
+set(bokeh_targets bokeh_from_depth_lib bokeh_from_depth)
+if(BUILD_TESTING)
+    add_executable(bokeh_e2e tests/e2e.cpp)
+    target_link_libraries(bokeh_e2e PRIVATE bokeh_from_depth_lib)
+    list(APPEND bokeh_targets bokeh_e2e)
+    add_test(NAME bokeh_e2e COMMAND ${CMAKE_COMMAND}
+        -DCLI=$<TARGET_FILE:bokeh_from_depth> -DVERIFY=$<TARGET_FILE:bokeh_e2e>
+        -DSAMPLES=${CMAKE_CURRENT_SOURCE_DIR} -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/e2e.cmake)
+endif()
 
-set( CMAKE_PREFIX_PATH "H:\\ECE496\\libtorch" )
-include_directories( "H:\\ECE496\\libtorch\\include" )
-include_directories( "H:\\ECE496\\libtorch\\include\\torch\\csrc\\api\\include" )
-find_package( Torch REQUIRED )
-
-target_link_libraries(bokeh_from_depth "${TORCH_LIBRARIES}" "D:\\tbb\\lib\\intel64\\vc14\\tbb.lib" "${OpenCV_LIBS}")
-target_link_libraries(bokeh_from_depth_lib "${TORCH_LIBRARIES}" "D:\\tbb\\lib\\intel64\\vc14\\tbb.lib" "${OpenCV_LIBS}")
-
-
-
-
-#FIND_PACKAGE( OpenMP REQUIRED)
-#if(OPENMP_FOUND)
-#    message("OPENMP FOUND")
-#    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OpenMP_C_FLAGS}")
-#    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OpenMP_CXX_FLAGS}")
-#    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${OpenMP_EXE_LINKER_FLAGS}")
-#endif()
+foreach(target IN LISTS bokeh_targets)
+    set_target_properties(${target} PROPERTIES
+        CXX_STANDARD 17 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS OFF)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endforeach()
